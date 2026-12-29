@@ -1,0 +1,355 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+    --bg: #080811;
+    --surface: #11111f;
+    --purple: #9945ff;
+    --cyan: #00e5ff;
+    --text: #f5f5ff;
+    --muted: #a1a1b5;
+    --border: rgba(255,255,255,0.09);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    overflow-x: hidden;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    width: 100%;
+    min-height: 82px;
+    padding: 18px 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    background: rgba(8,8,17,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+}
+
+.logo {
+    font-size: 27px;
+    font-weight: 900;
+    letter-spacing: 3px;
+}
+
+.logo span {
+    color: var(--cyan);
+}
+
+.navigation {
+    display: flex;
+    align-items: center;
+    gap: 27px;
+}
+
+.navigation a {
+    color: var(--muted);
+    font-size: 13px;
+    transition: 0.3s;
+}
+
+.navigation a:hover {
+    color: var(--cyan);
+}
+
+.language-selector {
+    background: #171728;
+    color: white;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px;
+    cursor: pointer;
+    outline: none;
+}
+
+.hero {
+    position: relative;
+    min-height: 680px;
+    padding: 150px 8% 120px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 75% 40%, rgba(116,40,255,0.19), transparent 40%),
+        radial-gradient(ellipse at 15% 80%, rgba(0,229,255,0.09), transparent 35%);
+}
+
+.hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 850px;
+}
+
+.eyebrow,
+.section-label {
+    color: var(--cyan);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 4px;
+}
+
+.hero h1 {
+    font-size: clamp(45px, 7vw, 88px);
+    line-height: 1.12;
+    font-weight: 900;
+    margin: 28px 0;
+    letter-spacing: -3px;
+}
+
+.hero h1 span {
+    background: linear-gradient(90deg, var(--purple), var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.hero-content p {
+    max-width: 570px;
+    color: var(--muted);
+    font-size: 17px;
+    margin-bottom: 35px;
+}
+
+.primary-button {
+    display: inline-block;
+    padding: 15px 28px;
+    background: linear-gradient(100deg, #803bff, #00aeca);
+    color: white;
+    font-weight: 700;
+    border-radius: 9px;
+    transition: 0.3s;
+    box-shadow: 0 0 30px rgba(130,60,255,0.2);
+}
+
+.primary-button:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 40px rgba(0,229,255,0.3);
+}
+
+.hero-glow {
+    position: absolute;
+    width: 380px;
+    height: 380px;
+    right: 8%;
+    top: 25%;
+    border-radius: 50%;
+    background: rgba(132,45,255,0.12);
+    filter: blur(100px);
+    pointer-events: none;
+}
+
+.section {
+    padding: 110px 8%;
+    border-top: 1px solid var(--border);
+}
+
+.section h2 {
+    font-size: clamp(32px, 4vw, 48px);
+    margin: 18px 0;
+    font-weight: 800;
+}
+
+.section > p {
+    max-width: 780px;
+    color: var(--muted);
+    font-size: 16px;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+    margin-top: 55px;
+}
+
+.product-card,
+.subscription-card {
+    position: relative;
+    background: linear-gradient(145deg, #171727, #0d0d18);
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    padding: 35px 28px;
+    min-height: 280px;
+    transition: 0.35s;
+    overflow: hidden;
+}
+
+.product-card:hover,
+.subscription-card:hover {
+    transform: translateY(-8px);
+    border-color: rgba(153,69,255,0.7);
+    box-shadow: 0 15px 45px rgba(100,50,255,0.12);
+}
+
+.product-number {
+    color: var(--cyan);
+    font-size: 12px;
+    letter-spacing: 3px;
+}
+
+.product-card h3,
+.subscription-card h3 {
+    font-size: 26px;
+    margin: 22px 0 12px;
+}
+
+.product-card p,
+.subscription-card p {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.status {
+    display: inline-block;
+    margin-top: 25px;
+    color: var(--cyan);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.experimental {
+    color: #ffbf69;
+}
+
+.research {
+    color: #bb8cff;
+}
+
+.technology-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-top: 35px;
+}
+
+.technology-list span {
+    background: #151526;
+    border: 1px solid var(--border);
+    color: #d7d7e8;
+    padding: 11px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    transition: 0.3s;
+}
+
+.technology-list span:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+}
+
+.subscription-card {
+    max-width: 550px;
+    min-height: auto;
+    margin-top: 40px;
+}
+
+.contact-section {
+    background: radial-gradient(ellipse at center, rgba(115,45,255,0.08), transparent 65%);
+}
+
+.footer {
+    border-top: 1px solid var(--border);
+    padding: 35px 8%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.footer p {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+html[dir="rtl"] body {
+    font-family: Tahoma, Arial, sans-serif;
+}
+
+html[dir="rtl"] .hero h1 {
+    letter-spacing: 0;
+}
+
+html[dir="rtl"] .hero-glow {
+    right: auto;
+    left: 8%;
+}
+
+@media (max-width: 1000px) {
+    .navigation {
+        gap: 13px;
+    }
+
+    .navigation a {
+        font-size: 11px;
+    }
+
+    .product-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 700px) {
+    .header {
+        padding: 15px 5%;
+        flex-wrap: wrap;
+    }
+
+    .navigation {
+        order: 3;
+        width: 100%;
+        overflow-x: auto;
+        padding: 10px 0;
+    }
+
+    .navigation a {
+        white-space: nowrap;
+    }
+
+    .hero {
+        min-height: 570px;
+        padding: 100px 7%;
+    }
+
+    .hero h1 {
+        letter-spacing: -1px;
+    }
+
+    .hero-content p {
+        font-size: 15px;
+    }
+
+    .section {
+        padding: 75px 7%;
+    }
+
+    .product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .footer {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
