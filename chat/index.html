@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b12">
+  <meta name="description" content="NEXUS SOFIA — آزمایشگاه گفت‌وگوی هوشمند">
+  <title>SOFIA — NEXUS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/chat.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="../index.html"><span class="brand-mark">N</span><span>NEXUS<span class="dot">.</span></span></a>
+      <button class="new-chat" id="newChat" type="button"><span>＋</span> گفت‌وگوی جدید</button>
+      <div class="side-label">دسترسی سریع</div>
+      <a class="side-link active" href="./"><span>◉</span> گفت‌وگو با SOFIA</a>
+      <a class="side-link" href="../index.html"><span>↗</span> وب‌سایت NEXUS</a>
+      <div class="side-bottom"><span class="status-dot"></span><span>اجرای محلی روی دستگاه</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-button" id="menuButton" aria-label="باز کردن منو">☰</button>
+        <div class="model-name"><span class="model-orb">S</span><div><strong>SOFIA</strong><small>دستیار هوشمند NEXUS</small></div></div>
+        <span class="mode-pill">LOCAL AI · BROWSER</span>
+      </header>
+      <section class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+          <div class="welcome-orb">S<span>.</span></div>
+          <p class="eyebrow">NEXUS INTELLIGENCE</p>
+          <h1>سلام، من SOFIA هستم.</h1>
+          <p class="welcome-copy">SOFIA روی دستگاه خودت اجرا می‌شود؛ برای اولین پیام، مدل هوش مصنوعی دانلود و در مرورگر ذخیره می‌شود.</p>
+          <div class="suggestions">
+            <button type="button" class="suggestion">خودت رو معرفی کن</button>
+            <button type="button" class="suggestion">در برنامه‌نویسی کمکم کن</button>
+            <button type="button" class="suggestion">یک ایده جدید بررسی کنیم</button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+      </section>
+      <div class="composer-wrap">
+        <div class="notice" id="engineStatus"><span>ⓘ</span> اجرای محلی در مرورگر · دانلود اولیهٔ مدل حدود چندصد مگابایت است؛ حجم دقیق به فایل‌های مدل بستگی دارد.</div>
+        <form class="composer" id="chatForm">
+          <textarea id="messageInput" rows="1" placeholder="پیامت رو برای SOFIA بنویس..." aria-label="پیام" required></textarea>
+          <button class="send-button" id="sendButton" type="submit" aria-label="ارسال پیام">↑</button>
+        </form>
+        <p class="composer-foot">NEXUS · SOFIA ON-DEVICE AI</p>
+      </div>
+    </main>
+  </div>
+  <script src="../assets/js/chat.js"></script>
+</body>
+</html>
