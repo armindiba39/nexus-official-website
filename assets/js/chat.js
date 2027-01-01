@@ -79,7 +79,24 @@ function setBusy(value) {
 
 async function getTransformers() {
   if (!transformersPromise) {
-    transformersPromise = import(TRANSFORMERS_URL).catch(error => {
+    transformersPromise = import(TRANSFORMERS_URL).then(async module => {
+      // Keep completed model files in the browser Cache API across page visits.
+      // Request persistent storage where the browser supports it (notably useful
+      // on mobile browsers that may otherwise evict site data under pressure).
+      module.env.useBrowserCache = true;
+      module.env.cacheKey = 'transformers-cache';
+      if (navigator.storage?.persist) {
+        try {
+          const persisted = await navigator.storage.persist();
+          if (!persisted) {
+            console.info('Persistent browser storage was not granted; completed model files may still use the browser cache.');
+          }
+        } catch (error) {
+          console.info('Could not request persistent browser storage.', error);
+        }
+      }
+      return module;
+    }).catch(error => {
       transformersPromise = null;
       throw error;
     });
