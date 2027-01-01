@@ -43,6 +43,8 @@
       </section>
       <div class="composer-wrap">
         <div class="notice" id="engineStatus"><span>ⓘ</span> اجرای محلی در مرورگر · دانلود اولیهٔ مدل حدود چندصد مگابایت است؛ حجم دقیق به فایل‌های مدل بستگی دارد.</div>
+        <div class="diagnostics-tools"><button type="button" id="checkModelStorage" class="diagnostics-button">بررسی وضعیت ذخیره‌سازی مدل</button></div>
+        <section id="modelDiagnostics" class="diagnostics-panel" hidden aria-live="polite"><strong>گزارش ذخیره‌سازی SOFIA</strong><p id="diagnosticsSummary">در حال بررسی…</p><ul id="diagnosticsDetails"></ul></section>
         <form class="composer" id="chatForm">
           <textarea id="messageInput" rows="1" placeholder="پیامت رو برای SOFIA بنویس..." aria-label="پیام" required></textarea>
           <button class="send-button" id="sendButton" type="submit" aria-label="ارسال پیام">↑</button>
