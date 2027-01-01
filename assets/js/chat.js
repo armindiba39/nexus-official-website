@@ -16,7 +16,11 @@ let transformersPromise = null;
 let generator = null;
 let loadingPromise = null;
 let busy = false;
-let downloadApproved = false;
+const DOWNLOAD_APPROVAL_KEY = 'nexus.sofia.model-download-approved.v1';
+let downloadApproved = (() => {
+  try { return localStorage.getItem(DOWNLOAD_APPROVAL_KEY) === 'yes'; }
+  catch { return false; }
+})();
 const history = [{ role: 'system', content: SYSTEM_PROMPT }];
 
 function setStatus(message) {
@@ -167,6 +171,8 @@ async function sendMessage() {
     const accepted = window.confirm('برای اجرای SOFIA باید مدل Qwen2.5 از Hugging Face دانلود شود و در حافظهٔ مرورگر ذخیره گردد. حجم دانلود به فایل‌های مدل بستگی دارد. پردازش پیام‌ها روی دستگاه خودت انجام می‌شود و متن گفتگو به سرور NEXUS ارسال نمی‌شود. ادامه می‌دهی؟');
     if (!accepted) return;
     downloadApproved = true;
+    try { localStorage.setItem(DOWNLOAD_APPROVAL_KEY, 'yes'); }
+    catch (error) { console.info('Could not persist model download approval.', error); }
   }
 
   welcome.hidden = true;
@@ -178,10 +184,13 @@ async function sendMessage() {
   let userAddedToHistory = false;
 
   try {
-    const model = await loadModel();
+    // Persist the user's message before model loading so a browser reload,
+    // tab eviction, or model initialization error cannot erase the conversation.
     history.push({ role: 'user', content: value });
     userAddedToHistory = true;
+    saveHistory();
 
+    const model = await loadModel();
     const context = [history[0], ...history.slice(-8)];
     let rendered = '';
     const { TextStreamer } = await getTransformers();
@@ -212,10 +221,14 @@ async function sendMessage() {
     setStatus('مدل محلی آماده است · گفتگو روی دستگاه انجام می‌شود');
   } catch (error) {
     console.error(error);
-    if (userAddedToHistory && history.at(-1)?.role === 'user') history.pop();
-    replyBubble.textContent = 'اجرای مدل با خطا روبه‌رو شد: ' + (error?.message || String(error)) +
+    const errorText = 'اجرای مدل با خطا روبه‌رو شد: ' + (error?.message || String(error)) +
       '\n\nاتصال اینترنت، فضای خالی دستگاه و به‌روز بودن مرورگر را بررسی کن و دوباره تلاش کن.';
-    setStatus('خطا در بارگذاری یا اجرای مدل · جزئیات در پیام نمایش داده شد');
+    replyBubble.textContent = errorText;
+    if (userAddedToHistory) {
+      history.push({ role: 'assistant', content: errorText });
+      saveHistory();
+    }
+    setStatus('خطا در بارگذاری یا اجرای مدل · پیام و گفتگو ذخیره شدند');
   } finally {
     setBusy(false);
     input.focus();
