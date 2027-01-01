@@ -25,14 +25,14 @@
       <header class="topbar">
         <button class="menu-button" id="menuButton" aria-label="باز کردن منو">☰</button>
         <div class="model-name"><span class="model-orb">S</span><div><strong>SOFIA</strong><small>دستیار هوشمند NEXUS</small></div></div>
-        <span class="mode-pill">WEB PREVIEW</span>
+        <span class="mode-pill">LOCAL AI · BROWSER</span>
       </header>
       <section class="chat-area" id="chatArea">
         <div class="welcome" id="welcome">
           <div class="welcome-orb">S<span>.</span></div>
           <p class="eyebrow">NEXUS INTELLIGENCE</p>
           <h1>سلام، من SOFIA هستم.</h1>
-          <p class="welcome-copy">برای شروع، پیامت رو بنویس. این صفحه فعلاً پیش‌نمایش رابط چت است.</p>
+          <p class="welcome-copy">SOFIA روی دستگاه خودت اجرا می‌شود؛ برای اولین پیام، مدل هوش مصنوعی دانلود و در مرورگر ذخیره می‌شود.</p>
           <div class="suggestions">
             <button type="button" class="suggestion">خودت رو معرفی کن</button>
             <button type="button" class="suggestion">در برنامه‌نویسی کمکم کن</button>
@@ -42,12 +42,12 @@
         <div class="messages" id="messages" aria-live="polite"></div>
       </section>
       <div class="composer-wrap">
-        <div class="notice"><span>ⓘ</span> موتور هوش مصنوعی هنوز متصل نشده؛ پاسخ‌ها در این پیش‌نمایش آزمایشی هستند.</div>
+        <div class="notice" id="engineStatus"><span>ⓘ</span> اجرای محلی در مرورگر · دانلود اولیهٔ مدل حدود چندصد مگابایت است؛ حجم دقیق به فایل‌های مدل بستگی دارد.</div>
         <form class="composer" id="chatForm">
           <textarea id="messageInput" rows="1" placeholder="پیامت رو برای SOFIA بنویس..." aria-label="پیام" required></textarea>
           <button class="send-button" id="sendButton" type="submit" aria-label="ارسال پیام">↑</button>
         </form>
-        <p class="composer-foot">NEXUS · SOFIA WEB PREVIEW</p>
+        <p class="composer-foot">NEXUS · SOFIA ON-DEVICE AI</p>
       </div>
     </main>
   </div>
