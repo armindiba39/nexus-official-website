@@ -278,3 +278,114 @@ document.addEventListener('click', event => {
 });
 
 restoreHistory();
+
+
+// Read-only diagnostics: inspect browser storage without clearing or downloading anything.
+const diagnosticsButton = document.getElementById('checkModelStorage');
+const diagnosticsPanel = document.getElementById('modelDiagnostics');
+const diagnosticsSummary = document.getElementById('diagnosticsSummary');
+const diagnosticsDetails = document.getElementById('diagnosticsDetails');
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return 'نامشخص';
+  const units = ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return value.toFixed(unit === 0 ? 0 : 1) + ' ' + units[unit];
+}
+
+function diagnosticLine(label, value) {
+  const item = document.createElement('li');
+  item.textContent = label + ': ' + value;
+  diagnosticsDetails.append(item);
+}
+
+async function inspectModelStorage() {
+  diagnosticsPanel.hidden = false;
+  diagnosticsSummary.textContent = 'در حال بررسی حافظهٔ مرورگر…';
+  diagnosticsDetails.replaceChildren();
+  diagnosticsButton.disabled = true;
+
+  try {
+    let persistedText = 'این مرورگر وضعیت ماندگاری را اعلام نمی‌کند';
+    if (navigator.storage?.persisted) {
+      try {
+        persistedText = (await navigator.storage.persisted()) ? 'بله' : 'خیر؛ مرورگر ممکن است داده‌ها را پاک کند';
+      } catch (error) {
+        persistedText = 'قابل بررسی نیست: ' + (error.message || String(error));
+      }
+    } else {
+      persistedText = 'API ماندگاری در دسترس نیست';
+    }
+    diagnosticLine('ماندگاری فضای ذخیره‌سازی', persistedText);
+
+    if (navigator.storage?.estimate) {
+      try {
+        const estimate = await navigator.storage.estimate();
+        diagnosticLine('فضای استفاده‌شده', formatBytes(estimate.usage));
+        diagnosticLine('سقف تقریبی فضای سایت', formatBytes(estimate.quota));
+      } catch (error) {
+        diagnosticLine('برآورد فضای ذخیره‌سازی', 'قابل دریافت نیست');
+      }
+    } else {
+      diagnosticLine('برآورد فضای ذخیره‌سازی', 'API در دسترس نیست');
+    }
+
+    if (!('caches' in window)) {
+      diagnosticLine('Cache Storage', 'در این مرورگر در دسترس نیست');
+      diagnosticsSummary.textContent = 'Safari این API را در این حالت ارائه نمی‌کند؛ وضعیت فایل مدل قابل تأیید نیست.';
+      return;
+    }
+
+    const cacheNames = await caches.keys();
+    diagnosticLine('کش‌های موجود', cacheNames.length ? cacheNames.join('، ') : 'هیچ کشی پیدا نشد');
+
+    if (!cacheNames.includes('transformers-cache')) {
+      diagnosticLine('کش مدل Transformers', 'کش transformers-cache پیدا نشد');
+      diagnosticsSummary.textContent = 'کش مورد انتظار پیدا نشد؛ احتمالاً فایل‌های مدل در این مرورگر ذخیره نشده‌اند.';
+      return;
+    }
+
+    const cache = await caches.open('transformers-cache');
+    const requests = await cache.keys();
+    let modelEntries = 0;
+    let knownBytes = 0;
+    const modelUrls = [];
+    for (const request of requests) {
+      const url = request.url;
+      if (/huggingface|onnx|Qwen2\.5|model/i.test(url)) {
+        modelEntries++;
+        if (modelUrls.length < 6) modelUrls.push(url);
+        const response = await cache.match(request);
+        const length = Number(response?.headers.get('content-length'));
+        if (Number.isFinite(length) && length > 0) knownBytes += length;
+      }
+    }
+    diagnosticLine('کل ورودی‌های کش مدل', String(requests.length));
+    diagnosticLine('ورودی‌های مرتبط با مدل', String(modelEntries));
+    diagnosticLine('حجم قابل تشخیص از سرآیندها', formatBytes(knownBytes));
+    for (const url of modelUrls) {
+      const item = document.createElement('li');
+      item.textContent = url.length > 110 ? url.slice(0, 107) + '…' : url;
+      item.dir = 'ltr';
+      item.className = 'diagnostics-url';
+      diagnosticsDetails.append(item);
+    }
+
+    if (modelEntries > 0) {
+      diagnosticsSummary.textContent = 'ورودی‌های مرتبط با مدل در کش پیدا شد. این نشانهٔ ذخیره‌شدن فایل‌هاست، اما به‌تنهایی کامل‌بودن همهٔ فایل‌های لازم را تضمین نمی‌کند.';
+    } else {
+      diagnosticsSummary.textContent = 'کش وجود دارد، اما ورودی مشخصی از فایل‌های مدل پیدا نشد.';
+    }
+  } catch (error) {
+    diagnosticsSummary.textContent = 'بررسی با خطا روبه‌رو شد: ' + (error?.message || String(error));
+  } finally {
+    diagnosticsButton.disabled = false;
+  }
+}
+
+diagnosticsButton.addEventListener('click', inspectModelStorage);
