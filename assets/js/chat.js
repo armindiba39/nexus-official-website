@@ -5,10 +5,13 @@ const welcome=document.getElementById('welcome');
 const chatArea=document.getElementById('chatArea');
 const sidebar=document.getElementById('sidebar');
 const sendButton=document.getElementById('sendButton');
+const newChatButton=document.getElementById('newChat');
 const statusEl=document.getElementById('engineStatus');
 
 const MODEL_ID='onnx-community/Qwen2.5-0.5B-Instruct';
+const TRANSFORMERS_URL='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
 const SYSTEM_PROMPT='تو SOFIA، دستیار هوشمند NEXUS هستی. به زبان کاربر، طبیعی، دقیق و مفید پاسخ بده. اگر مطمئن نیستی، صادقانه بگو. ادعای آگاهی یا احساس انسانی نکن.';
+let transformersPromise=null;
 let generator=null;
 let loadingPromise=null;
 let busy=false;
@@ -34,28 +37,58 @@ function setBusy(value){
  busy=value;
  sendButton.disabled=value;
  input.disabled=value;
+ newChatButton.disabled=value;
  sendButton.textContent=value?'…':'↑';
+}
+async function getTransformers(){
+ if(!transformersPromise){
+  transformersPromise=import(TRANSFORMERS_URL).catch(error=>{
+   transformersPromise=null;
+   throw error;
+  });
+ }
+ return transformersPromise;
+}
+function modelProgress(progress){
+ if(progress.status==='progress'&&Number.isFinite(progress.progress)){
+  setStatus('دریافت مدل روی دستگاه شما: '+Math.round(progress.progress)+'٪');
+ }else if(progress.status==='initiate'){
+  setStatus('در حال دریافت فایل مدل: '+(progress.file||''));
+ }
+}
+async function createGenerator(device){
+ const {pipeline}=await getTransformers();
+ return pipeline('text-generation',MODEL_ID,{
+  device,
+  dtype:'q4',
+  progress_callback:modelProgress
+ });
 }
 async function loadModel(){
  if(generator)return generator;
  if(loadingPromise)return loadingPromise;
  loadingPromise=(async()=>{
-  const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0');
-  const device=navigator.gpu?'webgpu':'wasm';
-  setStatus(device==='webgpu'?'در حال آماده‌سازی مدل محلی روی GPU… دانلود اولیه ممکن است زمان ببرد.':'WebGPU در این مرورگر در دسترس نیست؛ مدل با پردازنده اجرا می‌شود. در حال دانلود و آماده‌سازی…');
-  generator=await pipeline('text-generation',MODEL_ID,{
-   device,
-   dtype:'q4',
-   progress_callback:(progress)=>{
-    if(progress.status==='progress'&&Number.isFinite(progress.progress)){
-     setStatus('دریافت مدل روی دستگاه شما: '+Math.round(progress.progress)+'٪');
-    }else if(progress.status==='initiate'){
-     setStatus('در حال دریافت فایل مدل: '+(progress.file||''));
-    }
+  if(navigator.gpu){
+   setStatus('در حال بررسی WebGPU و آماده‌سازی مدل روی GPU…');
+   try{
+    generator=await createGenerator('webgpu');
+    setStatus('مدل محلی آماده است · GPU');
+    return generator;
+   }catch(gpuError){
+    console.warn('WebGPU unavailable; falling back to WASM/CPU.',gpuError);
+    setStatus('اجرای GPU ممکن نشد؛ در حال تلاش با پردازنده…');
    }
-  });
-  setStatus('مدل محلی آماده است · '+(device==='webgpu'?'GPU':'CPU'));
-  return generator;
+  }else{
+   setStatus('WebGPU در دسترس نیست؛ مدل با پردازنده اجرا می‌شود. در حال آماده‌سازی…');
+  }
+  try{
+   generator=await createGenerator('wasm');
+   setStatus('مدل محلی آماده است · CPU');
+   return generator;
+  }catch(cpuError){
+   const reason=cpuError?.message||String(cpuError);
+   throw new Error('مدل در این مرورگر بارگذاری نشد. اتصال اینترنت، فضای خالی دستگاه و پشتیبانی مرورگر را بررسی کن. جزئیات: '+reason);
+  }
  })();
  try{return await loadingPromise;}
  catch(error){generator=null;loadingPromise=null;throw error;}
@@ -74,12 +107,15 @@ async function sendMessage(){
  input.style.height='auto';
  const replyBubble=addMessage('assistant','');
  setBusy(true);
+ let userAddedToHistory=false;
  try{
   const model=await loadModel();
   history.push({role:'user',content:value});
+  userAddedToHistory=true;
   const context=[history[0],...history.slice(-8)];
   let rendered='';
-  const streamer=new (await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0')).TextStreamer(model.tokenizer,{
+  const {TextStreamer}=await getTransformers();
+  const streamer=new TextStreamer(model.tokenizer,{
    skip_prompt:true,
    skip_special_tokens:true,
    callback_function:(token)=>{
@@ -102,7 +138,8 @@ async function sendMessage(){
   setStatus('مدل محلی آماده است · گفتگو روی دستگاه انجام می‌شود');
  }catch(error){
   console.error(error);
-  replyBubble.textContent='اجرای مدل با خطا روبه‌رو شد: '+(error?.message||String(error))+'\n\nاگر مرورگر یا دستگاه از اجرای مدل پشتیبانی نکند، با یک مرورگر به‌روز یا دستگاه قوی‌تر امتحان کن.';
+  if(userAddedToHistory&&history.at(-1)?.role==='user')history.pop();
+  replyBubble.textContent='اجرای مدل با خطا روبه‌رو شد: '+(error?.message||String(error))+'\n\nاتصال اینترنت، فضای خالی دستگاه و به‌روز بودن مرورگر را بررسی کن و دوباره تلاش کن.';
   setStatus('خطا در بارگذاری یا اجرای مدل · جزئیات در پیام نمایش داده شد');
  }finally{
   setBusy(false);
@@ -110,13 +147,21 @@ async function sendMessage(){
  }
 }
 form.addEventListener('submit',event=>{event.preventDefault();sendMessage();});
-input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px';});
-document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>{input.value=button.textContent;input.focus();}));
-document.getElementById('newChat').addEventListener('click',()=>{
+input.addEventListener('input',()=>{
+ input.style.height='auto';
+ input.style.height=Math.min(input.scrollHeight,150)+'px';
+});
+document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>{
+ input.value=button.textContent;
+ input.focus();
+}));
+newChatButton.addEventListener('click',()=>{
+ if(busy)return;
  messagesEl.replaceChildren();
  history.splice(1);
  welcome.hidden=false;
  input.value='';
+ input.style.height='auto';
  sidebar.classList.remove('open');
  setStatus(generator?'مدل محلی آماده است · گفتگوی جدید':'مدل هنوز بارگذاری نشده است');
 });
