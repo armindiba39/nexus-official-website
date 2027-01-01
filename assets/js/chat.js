@@ -1,171 +1,259 @@
-const form=document.getElementById('chatForm');
-const input=document.getElementById('messageInput');
-const messagesEl=document.getElementById('messages');
-const welcome=document.getElementById('welcome');
-const chatArea=document.getElementById('chatArea');
-const sidebar=document.getElementById('sidebar');
-const sendButton=document.getElementById('sendButton');
-const newChatButton=document.getElementById('newChat');
-const statusEl=document.getElementById('engineStatus');
+const form = document.getElementById('chatForm');
+const input = document.getElementById('messageInput');
+const messagesEl = document.getElementById('messages');
+const welcome = document.getElementById('welcome');
+const chatArea = document.getElementById('chatArea');
+const sidebar = document.getElementById('sidebar');
+const sendButton = document.getElementById('sendButton');
+const newChatButton = document.getElementById('newChat');
+const statusEl = document.getElementById('engineStatus');
 
-const MODEL_ID='onnx-community/Qwen2.5-0.5B-Instruct';
-const TRANSFORMERS_URL='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
-const SYSTEM_PROMPT='تو SOFIA، دستیار هوشمند NEXUS هستی. به زبان کاربر، طبیعی، دقیق و مفید پاسخ بده. اگر مطمئن نیستی، صادقانه بگو. ادعای آگاهی یا احساس انسانی نکن.';
-let transformersPromise=null;
-let generator=null;
-let loadingPromise=null;
-let busy=false;
-let downloadApproved=false;
-const history=[{role:'system',content:SYSTEM_PROMPT}];
+const MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
+const STORAGE_KEY = 'nexus.sofia.webchat.v1';
+const SYSTEM_PROMPT = 'تو SOFIA، دستیار هوشمند NEXUS هستی. به زبان کاربر، طبیعی، دقیق و مفید پاسخ بده. اگر مطمئن نیستی، صادقانه بگو. ادعای آگاهی یا احساس انسانی نکن.';
+let transformersPromise = null;
+let generator = null;
+let loadingPromise = null;
+let busy = false;
+let downloadApproved = false;
+const history = [{ role: 'system', content: SYSTEM_PROMPT }];
 
-function setStatus(text){statusEl.textContent=text;}
-function addMessage(role,text=''){
- const row=document.createElement('div');
- row.className='message '+role;
- const avatar=document.createElement('div');
- avatar.className='avatar';
- avatar.textContent=role==='user'?'ش':'S';
- const bubble=document.createElement('div');
- bubble.className='bubble';
- bubble.textContent=text;
- row.append(avatar,bubble);
- messagesEl.append(row);
- chatArea.scrollTop=chatArea.scrollHeight;
- return bubble;
+function setStatus(message) {
+  statusEl.textContent = message;
 }
-function setBusy(value){
- busy=value;
- sendButton.disabled=value;
- input.disabled=value;
- newChatButton.disabled=value;
- sendButton.textContent=value?'…':'↑';
+
+function scrollToBottom() {
+  chatArea.scrollTop = chatArea.scrollHeight;
 }
-async function getTransformers(){
- if(!transformersPromise){
-  transformersPromise=import(TRANSFORMERS_URL).catch(error=>{
-   transformersPromise=null;
-   throw error;
-  });
- }
- return transformersPromise;
-}
-function modelProgress(progress){
- if(progress.status==='progress'&&Number.isFinite(progress.progress)){
-  setStatus('دریافت مدل روی دستگاه شما: '+Math.round(progress.progress)+'٪');
- }else if(progress.status==='initiate'){
-  setStatus('در حال دریافت فایل مدل: '+(progress.file||''));
- }
-}
-async function createGenerator(device){
- const {pipeline}=await getTransformers();
- return pipeline('text-generation',MODEL_ID,{
-  device,
-  dtype:'q4',
-  progress_callback:modelProgress
- });
-}
-async function loadModel(){
- if(generator)return generator;
- if(loadingPromise)return loadingPromise;
- loadingPromise=(async()=>{
-  if(navigator.gpu){
-   setStatus('در حال بررسی WebGPU و آماده‌سازی مدل روی GPU…');
-   try{
-    generator=await createGenerator('webgpu');
-    setStatus('مدل محلی آماده است · GPU');
-    return generator;
-   }catch(gpuError){
-    console.warn('WebGPU unavailable; falling back to WASM/CPU.',gpuError);
-    setStatus('اجرای GPU ممکن نشد؛ در حال تلاش با پردازنده…');
-   }
-  }else{
-   setStatus('WebGPU در دسترس نیست؛ مدل با پردازنده اجرا می‌شود. در حال آماده‌سازی…');
+
+function saveHistory() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(1).slice(-30)));
+  } catch (error) {
+    console.warn('SOFIA could not save local chat history.', error);
+    setStatus('ذخیرهٔ محلی گفتگو در این مرورگر در دسترس نیست؛ گفتگو تا زمان بستن صفحه باقی می‌ماند.');
   }
-  try{
-   generator=await createGenerator('wasm');
-   setStatus('مدل محلی آماده است · CPU');
-   return generator;
-  }catch(cpuError){
-   const reason=cpuError?.message||String(cpuError);
-   throw new Error('مدل در این مرورگر بارگذاری نشد. اتصال اینترنت، فضای خالی دستگاه و پشتیبانی مرورگر را بررسی کن. جزئیات: '+reason);
+}
+
+function addMessage(role, text = '') {
+  const row = document.createElement('div');
+  row.className = 'message ' + role;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? 'ش' : 'S';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  row.append(avatar, bubble);
+  messagesEl.append(row);
+  scrollToBottom();
+  return bubble;
+}
+
+function restoreHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (!Array.isArray(saved)) return;
+    const valid = saved.filter(item =>
+      item && (item.role === 'user' || item.role === 'assistant') &&
+      typeof item.content === 'string'
+    ).slice(-30);
+    if (!valid.length) return;
+    history.push(...valid);
+    welcome.hidden = true;
+    for (const item of valid) addMessage(item.role, item.content);
+    setStatus('گفتگوی قبلی از حافظهٔ همین مرورگر بازیابی شد · مدل هنگام ارسال پیام آماده می‌شود');
+  } catch (error) {
+    console.warn('SOFIA could not restore local chat history.', error);
   }
- })();
- try{return await loadingPromise;}
- catch(error){generator=null;loadingPromise=null;throw error;}
 }
-async function sendMessage(){
- const value=input.value.trim();
- if(!value||busy)return;
- if(!downloadApproved&&!generator){
-  const accepted=window.confirm('برای اجرای SOFIA باید مدل Qwen2.5 حدوداً چندصد مگابایتی از Hugging Face دانلود شود و در حافظهٔ مرورگر ذخیره گردد. پردازش پیام‌ها روی دستگاه خودت انجام می‌شود و متن گفتگو به سرور NEXUS ارسال نمی‌شود. ادامه می‌دهی؟');
-  if(!accepted)return;
-  downloadApproved=true;
- }
- welcome.hidden=true;
- addMessage('user',value);
- input.value='';
- input.style.height='auto';
- const replyBubble=addMessage('assistant','');
- setBusy(true);
- let userAddedToHistory=false;
- try{
-  const model=await loadModel();
-  history.push({role:'user',content:value});
-  userAddedToHistory=true;
-  const context=[history[0],...history.slice(-8)];
-  let rendered='';
-  const {TextStreamer}=await getTransformers();
-  const streamer=new TextStreamer(model.tokenizer,{
-   skip_prompt:true,
-   skip_special_tokens:true,
-   callback_function:(token)=>{
-    rendered+=token;
-    replyBubble.textContent=rendered;
-    chatArea.scrollTop=chatArea.scrollHeight;
-   }
-  });
-  setStatus('SOFIA در حال پاسخ‌گویی روی دستگاه شماست…');
-  await model(context,{
-   max_new_tokens:256,
-   do_sample:true,
-   temperature:0.7,
-   top_p:0.9,
-   streamer
-  });
-  const clean=rendered.trim();
-  history.push({role:'assistant',content:clean||'پاسخی تولید نشد.'});
-  if(!clean)replyBubble.textContent='پاسخی تولید نشد؛ دوباره امتحان کن.';
-  setStatus('مدل محلی آماده است · گفتگو روی دستگاه انجام می‌شود');
- }catch(error){
-  console.error(error);
-  if(userAddedToHistory&&history.at(-1)?.role==='user')history.pop();
-  replyBubble.textContent='اجرای مدل با خطا روبه‌رو شد: '+(error?.message||String(error))+'\n\nاتصال اینترنت، فضای خالی دستگاه و به‌روز بودن مرورگر را بررسی کن و دوباره تلاش کن.';
-  setStatus('خطا در بارگذاری یا اجرای مدل · جزئیات در پیام نمایش داده شد');
- }finally{
-  setBusy(false);
-  input.focus();
- }
+
+function setBusy(value) {
+  busy = value;
+  sendButton.disabled = value;
+  input.disabled = value;
+  newChatButton.disabled = value;
+  sendButton.textContent = value ? '…' : '↑';
 }
-form.addEventListener('submit',event=>{event.preventDefault();sendMessage();});
-input.addEventListener('input',()=>{
- input.style.height='auto';
- input.style.height=Math.min(input.scrollHeight,150)+'px';
+
+async function getTransformers() {
+  if (!transformersPromise) {
+    transformersPromise = import(TRANSFORMERS_URL).catch(error => {
+      transformersPromise = null;
+      throw error;
+    });
+  }
+  return transformersPromise;
+}
+
+function modelProgress(progress) {
+  if (progress.status === 'progress' && Number.isFinite(progress.progress)) {
+    setStatus('دریافت مدل روی دستگاه شما: ' + Math.round(progress.progress) + '٪');
+  } else if (progress.status === 'initiate') {
+    setStatus('در حال دریافت فایل مدل: ' + (progress.file || ''));
+  }
+}
+
+async function createGenerator(device) {
+  const { pipeline } = await getTransformers();
+  return pipeline('text-generation', MODEL_ID, {
+    device,
+    dtype: 'q4',
+    progress_callback: modelProgress
+  });
+}
+
+async function loadModel() {
+  if (generator) return generator;
+  if (loadingPromise) return loadingPromise;
+
+  loadingPromise = (async () => {
+    if (navigator.gpu) {
+      setStatus('در حال بررسی WebGPU و آماده‌سازی مدل روی GPU…');
+      try {
+        generator = await createGenerator('webgpu');
+        setStatus('مدل محلی آماده است · GPU');
+        return generator;
+      } catch (gpuError) {
+        console.warn('WebGPU unavailable; falling back to WASM/CPU.', gpuError);
+        setStatus('اجرای GPU ممکن نشد؛ در حال تلاش با پردازنده…');
+      }
+    } else {
+      setStatus('WebGPU در دسترس نیست؛ مدل با پردازنده اجرا می‌شود. در حال آماده‌سازی…');
+    }
+
+    try {
+      generator = await createGenerator('wasm');
+      setStatus('مدل محلی آماده است · CPU');
+      return generator;
+    } catch (cpuError) {
+      const reason = cpuError?.message || String(cpuError);
+      throw new Error('مدل در این مرورگر بارگذاری نشد. اتصال اینترنت، فضای خالی دستگاه و پشتیبانی مرورگر را بررسی کن. جزئیات: ' + reason);
+    }
+  })();
+
+  try {
+    return await loadingPromise;
+  } catch (error) {
+    generator = null;
+    loadingPromise = null;
+    throw error;
+  }
+}
+
+async function sendMessage() {
+  const value = input.value.trim();
+  if (!value || busy) return;
+
+  if (!downloadApproved && !generator) {
+    const accepted = window.confirm('برای اجرای SOFIA باید مدل Qwen2.5 از Hugging Face دانلود شود و در حافظهٔ مرورگر ذخیره گردد. حجم دانلود به فایل‌های مدل بستگی دارد. پردازش پیام‌ها روی دستگاه خودت انجام می‌شود و متن گفتگو به سرور NEXUS ارسال نمی‌شود. ادامه می‌دهی؟');
+    if (!accepted) return;
+    downloadApproved = true;
+  }
+
+  welcome.hidden = true;
+  addMessage('user', value);
+  input.value = '';
+  input.style.height = 'auto';
+  const replyBubble = addMessage('assistant', '');
+  setBusy(true);
+  let userAddedToHistory = false;
+
+  try {
+    const model = await loadModel();
+    history.push({ role: 'user', content: value });
+    userAddedToHistory = true;
+
+    const context = [history[0], ...history.slice(-8)];
+    let rendered = '';
+    const { TextStreamer } = await getTransformers();
+    const streamer = new TextStreamer(model.tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: token => {
+        rendered += token;
+        replyBubble.textContent = rendered;
+        scrollToBottom();
+      }
+    });
+
+    setStatus('SOFIA در حال پاسخ‌گویی روی دستگاه شماست…');
+    await model(context, {
+      max_new_tokens: 256,
+      do_sample: true,
+      temperature: 0.7,
+      top_p: 0.9,
+      streamer
+    });
+
+    const clean = rendered.trim();
+    const answer = clean || 'پاسخی تولید نشد؛ دوباره امتحان کن.';
+    replyBubble.textContent = answer;
+    history.push({ role: 'assistant', content: answer });
+    saveHistory();
+    setStatus('مدل محلی آماده است · گفتگو روی دستگاه انجام می‌شود');
+  } catch (error) {
+    console.error(error);
+    if (userAddedToHistory && history.at(-1)?.role === 'user') history.pop();
+    replyBubble.textContent = 'اجرای مدل با خطا روبه‌رو شد: ' + (error?.message || String(error)) +
+      '\n\nاتصال اینترنت، فضای خالی دستگاه و به‌روز بودن مرورگر را بررسی کن و دوباره تلاش کن.';
+    setStatus('خطا در بارگذاری یا اجرای مدل · جزئیات در پیام نمایش داده شد');
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  sendMessage();
 });
-document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>{
- input.value=button.textContent;
- input.focus();
-}));
-newChatButton.addEventListener('click',()=>{
- if(busy)return;
- messagesEl.replaceChildren();
- history.splice(1);
- welcome.hidden=false;
- input.value='';
- input.style.height='auto';
- sidebar.classList.remove('open');
- setStatus(generator?'مدل محلی آماده است · گفتگوی جدید':'مدل هنوز بارگذاری نشده است');
+
+input.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
 });
-document.getElementById('menuButton').addEventListener('click',()=>sidebar.classList.toggle('open'));
-document.addEventListener('click',event=>{
- if(window.innerWidth<=760&&sidebar.classList.contains('open')&&!sidebar.contains(event.target)&&!event.target.closest('#menuButton'))sidebar.classList.remove('open');
+
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 150) + 'px';
 });
+
+document.querySelectorAll('.suggestion').forEach(button => {
+  button.addEventListener('click', () => {
+    input.value = button.textContent.trim();
+    input.focus();
+  });
+});
+
+newChatButton.addEventListener('click', () => {
+  if (busy) return;
+  messagesEl.replaceChildren();
+  history.splice(1);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (error) {
+    console.warn('SOFIA could not clear local chat history.', error);
+  }
+  welcome.hidden = false;
+  input.value = '';
+  input.style.height = 'auto';
+  sidebar.classList.remove('open');
+  setStatus(generator ? 'مدل محلی آماده است · گفتگوی جدید' : 'مدل هنوز بارگذاری نشده است');
+});
+
+document.getElementById('menuButton').addEventListener('click', () => {
+  sidebar.classList.toggle('open');
+});
+
+document.addEventListener('click', event => {
+  if (window.innerWidth <= 760 && sidebar.classList.contains('open') &&
+      !sidebar.contains(event.target) && !event.target.closest('#menuButton')) {
+    sidebar.classList.remove('open');
+  }
+});
+
+restoreHistory();
