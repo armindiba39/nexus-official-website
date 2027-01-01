@@ -16,7 +16,11 @@ let transformersPromise = null;
 let generator = null;
 let loadingPromise = null;
 let busy = false;
-let downloadApproved = false;
+const DOWNLOAD_APPROVAL_KEY = 'nexus.sofia.model-download-approved.v1';
+let downloadApproved = (() => {
+  try { return localStorage.getItem(DOWNLOAD_APPROVAL_KEY) === 'yes'; }
+  catch { return false; }
+})();
 const history = [{ role: 'system', content: SYSTEM_PROMPT }];
 
 function setStatus(message) {
@@ -167,6 +171,8 @@ async function sendMessage() {
     const accepted = window.confirm('برای اجرای SOFIA باید مدل Qwen2.5 از Hugging Face دانلود شود و در حافظهٔ مرورگر ذخیره گردد. حجم دانلود به فایل‌های مدل بستگی دارد. پردازش پیام‌ها روی دستگاه خودت انجام می‌شود و متن گفتگو به سرور NEXUS ارسال نمی‌شود. ادامه می‌دهی؟');
     if (!accepted) return;
     downloadApproved = true;
+    try { localStorage.setItem(DOWNLOAD_APPROVAL_KEY, 'yes'); }
+    catch (error) { console.info('Could not persist model download approval.', error); }
   }
 
   welcome.hidden = true;
